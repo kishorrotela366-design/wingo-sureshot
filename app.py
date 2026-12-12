@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 import json
 import os
+import shutil
 import time
 import streamlit as st
 
@@ -155,57 +156,104 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-DATA_FILE = "bdg_app_data.json"
+DATA_FILE = ".bdg_store_core.json"
+BACKUP_DATA_FILE = ".bdg_store_backup.json"
 
 def parse_expiry_date(exp_val):
     if isinstance(exp_val, datetime):
         return exp_val
     if not exp_val:
-        return datetime.now() + timedelta(days=15)
-    
+        return datetime.now() + timedelta(days=30)
+
     if isinstance(exp_val, str):
         try:
             cleaned_str = exp_val.replace("Z", "+00:00")
-            return datetime.fromisoformat(cleaned_str)
+            dt = datetime.fromisoformat(cleaned_str)
+            return dt.replace(tzinfo=None) if dt.tzinfo else dt
         except Exception:
             try:
                 return datetime.strptime(exp_val[:19], "%Y-%m-%d %H:%M:%S")
             except Exception:
                 pass
-    return datetime.now() + timedelta(days=15)
+    return datetime.now() + timedelta(days=30)
+
+def _read_json_file(filepath):
+    if not os.path.exists(filepath):
+        return None
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+        if not isinstance(raw, dict):
+            return None
+        utr_reqs = raw.get("utr_requests", {})
+        if not isinstance(utr_reqs, dict):
+            utr_reqs = {}
+        for mob, val in utr_reqs.items():
+            if isinstance(val, dict) and "expiry" in val:
+                val["expiry"] = parse_expiry_date(val["expiry"])
+        used_utrs = raw.get("used_utrs_list", [])
+        if not isinstance(used_utrs, list):
+            used_utrs = []
+        return {"utr_requests": utr_reqs, "used_utrs_list": used_utrs}
+    except Exception:
+        return None
 
 def load_shared_data():
-    file_data = {"utr_requests": {}, "used_utrs_list": []}
-    if os.path.exists(DATA_FILE):
+    primary = _read_json_file(DATA_FILE)
+    backup = _read_json_file(BACKUP_DATA_FILE)
+
+    if primary and primary.get("utr_requests"):
+        return primary
+    if backup and backup.get("utr_requests"):
         try:
-            with open(DATA_FILE, "r", encoding="utf-8") as f:
-                file_data = json.load(f)
-                for mob, val in file_data.get("utr_requests", {}).items():
-                    if "expiry" in val:
-                        val["expiry"] = parse_expiry_date(val["expiry"])
+            shutil.copy2(BACKUP_DATA_FILE, DATA_FILE)
         except Exception:
             pass
-    return file_data
+        return backup
+    if primary:
+        return primary
+    if backup:
+        return backup
+    return {"utr_requests": {}, "used_utrs_list": []}
 
 def save_shared_data(utr_reqs, used_utrs):
     try:
-        serializable_data = {"utr_requests": {}, "used_utrs_list": used_utrs}
+        serializable_data = {"utr_requests": {}, "used_utrs_list": list(dict.fromkeys(used_utrs))}
         for mob, val in utr_reqs.items():
+            clean_mob = "".join(filter(str.isdigit, str(mob)))
+            if not clean_mob:
+                continue
             val_copy = val.copy()
-            if "expiry" in val_copy and isinstance(val_copy["expiry"], datetime):
-                val_copy["expiry"] = val_copy["expiry"].isoformat()
-            serializable_data["utr_requests"][mob] = val_copy
-        
-        with open(DATA_FILE, "w", encoding="utf-8") as f:
+            exp_dt = parse_expiry_date(val_copy.get("expiry"))
+            val_copy["expiry"] = exp_dt.isoformat()
+            serializable_data["utr_requests"][clean_mob] = val_copy
+
+        temp_file = DATA_FILE + ".tmp"
+        with open(temp_file, "w", encoding="utf-8") as f:
             json.dump(serializable_data, f, ensure_ascii=False, indent=4)
+            f.flush()
+            os.fsync(f.fileno())
+
+        os.replace(temp_file, DATA_FILE)
+        shutil.copy2(DATA_FILE, BACKUP_DATA_FILE)
     except Exception as e:
         print("Save Error:", e)
+
+def _is_user_active(user_data):
+    if not isinstance(user_data, dict):
+        return False
+    status_val = str(user_data.get("status", "")).upper()
+    exp_time = parse_expiry_date(user_data.get("expiry"))
+    return status_val == "APPROVED" and datetime.now() < exp_time
 
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
 
 if "is_owner" not in st.session_state:
     st.session_state.is_owner = False
+
+if "active_user_mobile" not in st.session_state:
+    st.session_state.active_user_mobile = ""
 
 if "user_base_period" not in st.session_state:
     st.session_state.user_base_period = ""
@@ -239,7 +287,6 @@ if not st.session_state.authenticated:
 
     st.markdown("<div class='auth-card'>", unsafe_allow_html=True)
     
-    # 1. ऊपर मुख्य लॉगिन सेक्शन (मोबाइल नंबर, पासवर्ड और लॉगिन बटन)
     login_mob = st.text_input(
         "📱 मोबाइल नंबर", placeholder="Enter mobile number", key="login_mob_input"
     )
@@ -256,32 +303,39 @@ if not st.session_state.authenticated:
         latest_data = load_shared_data()
         utr_requests = latest_data.get("utr_requests", {})
 
-        clean_l_mob = "".join(filter(str.isdigit, login_mob))
+        clean_l_mob = "".join(filter(str.isdigit, login_mob or ""))
+        clean_l_pass = (login_pass or "").strip()
 
-        if clean_l_mob == MASTER_MOBILE and login_pass == MASTER_PASSWORD:
+        if clean_l_mob == MASTER_MOBILE and clean_l_pass == MASTER_PASSWORD:
             st.session_state.authenticated = True
             st.session_state.is_owner = True
+            st.session_state.active_user_mobile = clean_l_mob
             st.success("👑 ओनर एक्सेस सफल! कंट्रोल पैनल खुल रहा है...")
             time.sleep(0.8)
             st.rerun()
 
         elif clean_l_mob in utr_requests:
             user_data = utr_requests[clean_l_mob]
-            if user_data["password"] == login_pass:
+            saved_pass = str(user_data.get("password", "")).strip()
+            if saved_pass == clean_l_pass:
                 exp_time = parse_expiry_date(user_data.get("expiry"))
+                status_val = str(user_data.get("status", "")).upper()
 
-                if user_data.get("status") == "APPROVED" and datetime.now() < exp_time:
+                if status_val == "APPROVED" and datetime.now() < exp_time:
                     st.session_state.authenticated = True
                     st.session_state.is_owner = False
-                    st.success("🟢 Verified: आपका प्लान सक्रिय है, डैशबोर्ड खुल रहा है...")
+                    st.session_state.active_user_mobile = clean_l_mob
+                    st.success("🟢 Verified: आपका 30 दिन का प्लान सक्रिय है, डैशबोर्ड खुल रहा है...")
                     time.sleep(0.8)
                     st.rerun()
-                elif user_data.get("status") == "REJECTED":
+                elif status_val == "APPROVED" and datetime.now() >= exp_time:
+                    st.error("🚨 समय समाप्त: आपके 30 दिन का प्लान पूरी तरह खत्म हो चुका है! कृपया नीचे QR स्कैन करके नया UTR दर्ज करें।")
+                elif status_val == "REJECTED":
                     st.error("🔴 रिजेक्टेड: आपका UTR ओनर द्वारा रिजेक्ट कर दिया गया है!")
-                elif user_data.get("status") == "PENDING":
+                elif status_val == "PENDING":
                     st.warning("🔴 पेंडिंग: आपका UTR अभी ओनर द्वारा अप्रूव नहीं हुआ है!")
                 else:
-                    st.error("🚨 समय समाप्त: आपके 15 दिन का प्लान पूरी तरह खत्म हो चुका है! कृपया नीचे QR स्कैन करके नया UTR दर्ज करें।")
+                    st.error("🚨 समय समाप्त: आपके 30 दिन का प्लान पूरी तरह खत्म हो चुका है! कृपया नीचे QR स्कैन करके नया UTR दर्ज करें।")
             else:
                 st.error("❌ गलत पासवर्ड! कृपया सही पासवर्ड दर्ज करें।")
         else:
@@ -289,10 +343,9 @@ if not st.session_state.authenticated:
 
     st.markdown("---")
     
-    # 2. नीचे केवल QR कोड और UTR रिन्यूअल सेक्शन (बीच के फालतू मोबाइल/पासवर्ड खांचे हमेशा के लिए हटा दिए गए हैं)
     st.markdown(
         "<h3 style='color: #FFD700; font-weight: 900; text-align: center;"
-        " font-size: 16px; margin-bottom: 5px;'>⚡ 2000 ₹ QR स्कैन और नया UTR दर्ज"
+        " font-size: 16px; margin-bottom: 5px;'>⚡ 2500 ₹ QR स्कैन और नया UTR दर्ज"
         " करें</h3>",
         unsafe_allow_html=True,
     )
@@ -300,10 +353,10 @@ if not st.session_state.authenticated:
     st.markdown(
         """
         <div style='background: linear-gradient(135deg, #113300, #001a00); border: 2px solid #00FF66; padding: 12px; border-radius: 10px; margin: 10px 0; text-align: center;'>
-            <p style='color: #00FF66; font-size: 14px; font-weight: 900; margin: 0;'>💎 15 दिन समाप्त होने पर ₹2000 का भुगतान करके नया UTR डालें (15 Days Plan)</p>
+            <p style='color: #00FF66; font-size: 14px; font-weight: 900; margin: 0;'>💎 30 दिन समाप्त होने पर ₹2500 का भुगतान करके नया UTR डालें (30 Days Plan)</p>
             <p style='color: #CCCCCC; font-size: 12px; margin-top: 4px;'>नीचे दिए गए PhonePe QR को स्कैन करें:</p>
             <div style='background: #FFFFFF; padding: 10px; display: inline-block; border-radius: 8px; margin-top: 6px; box-shadow: 0 0 15px rgba(0,255,102,0.4);'>
-                <img src="https://api.qrserver.com/v1/create-qr-code/?size=170x170&data=upi://pay?pa=kishorsingh226105.wallet@phonepe&pn=KishorSinghRautela&am=2000" width="160" height="160">
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=170x170&data=upi://pay?pa=kishorsingh226105.wallet@phonepe&pn=KishorSinghRautela&am=2500" width="160" height="160">
             </div>
             <p style='color: #FFD700; font-size: 13px; margin-top: 6px; font-weight: 900;'>UPI ID: kishorsingh226105.wallet@phonepe</p>
         </div>
@@ -327,8 +380,9 @@ if not st.session_state.authenticated:
         utr_reqs = latest_data.get("utr_requests", {})
         used_utrs = latest_data.get("used_utrs_list", [])
 
-        clean_l_mob = "".join(filter(str.isdigit, login_mob))
-        clean_utr = "".join(filter(str.isdigit, renew_utr_input))
+        clean_l_mob = "".join(filter(str.isdigit, login_mob or ""))
+        clean_l_pass = (login_pass or "").strip()
+        clean_utr = "".join(filter(str.isdigit, renew_utr_input or ""))
 
         if not clean_l_mob or len(clean_l_mob) < 10:
             st.error("⚠️ कृपया ऊपर अपना रजिस्टर्ड मोबाइल नंबर दर्ज करें!")
@@ -339,16 +393,19 @@ if not st.session_state.authenticated:
                 "🚨 सुरक्षा चेतावनी: यह UTR नंबर पहले ही इस्तेमाल किया जा चुका है! कृपया कोई नया UTR नंबर डालें।"
             )
         else:
+            existing_user = utr_reqs.get(clean_l_mob, {})
+            final_pass = clean_l_pass if clean_l_pass else str(existing_user.get("password", "123456")).strip()
+
             utr_reqs[clean_l_mob] = {
                 "utr": clean_utr,
-                "password": login_pass if login_pass else "123456",
+                "password": final_pass,
                 "status": "PENDING",
-                "expiry": (datetime.now() + timedelta(days=15)).isoformat(),
+                "expiry": (datetime.now() + timedelta(days=30)).isoformat(),
                 "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             }
             save_shared_data(utr_reqs, used_utrs)
             st.success(
-                "📩 नया UTR सफलतापूर्वक सबमिट हो गया है! 🔴 (पेंडिंग)। ओनर द्वारा वेरीफाई और अप्रूव होने के बाद आपका पैनल चालू होगा."
+                "📩 नया UTR सफलतापूर्वक सबमिट हो गया है! 🔴 (पेंडिंग)। ओनर द्वारा वेरीफाई और अप्रूव होने के बाद आपका 30 दिन का पैनल चालू होगा।"
             )
 
     st.markdown("</div>", unsafe_allow_html=True)
@@ -358,6 +415,14 @@ else:
     latest_data = load_shared_data()
     utr_requests = latest_data.get("utr_requests", {})
     used_utrs_list = latest_data.get("used_utrs_list", [])
+
+    if not st.session_state.is_owner:
+        active_mob = st.session_state.active_user_mobile
+        current_user_rec = utr_requests.get(active_mob)
+        if not _is_user_active(current_user_rec):
+            st.session_state.authenticated = False
+            st.session_state.active_user_mobile = ""
+            st.rerun()
 
     if st.session_state.is_owner:
         st.markdown("<div class='admin-card'>", unsafe_allow_html=True)
@@ -371,7 +436,7 @@ else:
             unsafe_allow_html=True,
         )
 
-        pending_requests = {mob: req for mob, req in utr_requests.items() if req.get("status") == "PENDING"}
+        pending_requests = {mob: req for mob, req in utr_requests.items() if str(req.get("status", "")).upper() == "PENDING"}
 
         if not pending_requests:
             st.info("अभी तक कोई पेंडिंग UTR रिक्वेस्ट नहीं है।")
@@ -394,11 +459,11 @@ else:
                             used_utrs_list.append(req["utr"])
 
                         utr_requests[mob]["status"] = "APPROVED"
-                        utr_requests[mob]["expiry"] = (datetime.now() + timedelta(days=15)).isoformat()
+                        utr_requests[mob]["expiry"] = (datetime.now() + timedelta(days=30)).isoformat()
                         
                         save_shared_data(utr_requests, used_utrs_list)
                         
-                        st.success(f"यूज़र {mob} को 15 दिनों के लिए सफलतापूर्वक अप्रूव कर दिया गया है!")
+                        st.success(f"यूज़र {mob} को 30 दिनों के लिए सफलतापूर्वक अप्रूव कर दिया गया है!")
                         time.sleep(0.5)
                         st.rerun()
                 with col_rej:
@@ -539,7 +604,7 @@ else:
 
             try:
                 base_val = int(user_input_str)
-            except:
+            except Exception:
                 base_val = 10000
 
             current_time = int(time.time())
@@ -548,9 +613,7 @@ else:
             if st.session_state.base_input_block_time == 0:
                 st.session_state.base_input_block_time = current_block_start
 
-            elapsed_blocks = (
-                current_block_start - st.session_state.base_input_block_time
-            ) // seconds
+            elapsed_blocks = max(0, (current_block_start - st.session_state.base_input_block_time) // seconds)
             target_period_num = base_val + elapsed_blocks
             target_period_str = str(target_period_num)
 
@@ -747,7 +810,7 @@ else:
                 )
 
             st.markdown("</div>", unsafe_allow_html=True)
-        except Exception as e:
+        except Exception:
             st.warning("⚠️ री-सिंकिंग हो रही है... कृपया प्रतीक्षा करें।")
             time.sleep(1)
             st.rerun()
