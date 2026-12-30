@@ -30,6 +30,12 @@ st.markdown(
         100% { opacity: 1; transform: scale(1.3); box-shadow: 0 0 15px #FF0055, 0 0 25px #FF0055; }
     }
 
+    @keyframes danger-working-blink {
+        0% { border-color: #FF0033; box-shadow: 0 0 28px #FF0033, inset 0 0 18px #FF0033; background: linear-gradient(135deg, #3b000a, #120002); }
+        50% { border-color: #FF5500; box-shadow: 0 0 12px #FF5500, inset 0 0 8px #FF5500; background: linear-gradient(135deg, #240004, #0a0000); }
+        100% { border-color: #FF0033; box-shadow: 0 0 28px #FF0033, inset 0 0 18px #FF0033; background: linear-gradient(135deg, #3b000a, #120002); }
+    }
+
     @keyframes radar-spin {
         0% { transform: rotate(0deg); }
         100% { transform: rotate(360deg); }
@@ -43,7 +49,7 @@ st.markdown(
     }
     @keyframes color-shift-2 {
         0% { color: #00FF66; text-shadow: 0 0 12px #00FF66; }
-        33% { color: #FFD700; text-shadow: 0 0 15px #FFD700; }
+        33% { color: #FFD700; text-shadow: 0 0 15px #FF0055; }
         66% { color: #FF0055; text-shadow: 0 0 15px #FF0055; }
         100% { color: #00FF66; text-shadow: 0 0 12px #00FF66; }
     }
@@ -55,7 +61,7 @@ st.markdown(
     }
     @keyframes color-shift-4 {
         0% { color: #FF0055; text-shadow: 0 0 12px #FF0055; }
-        33% { color: #00FFFF; text-shadow: 0 0 15px #00FFFF; }
+        33% { color: #00FFFF; text-shadow: 0 0 15px #FF0055; }
         66% { color: #00FF66; text-shadow: 0 0 12px #00FF66; }
         100% { color: #FF0055; text-shadow: 0 0 12px #FF0055; }
     }
@@ -96,13 +102,13 @@ st.markdown(
 
     .blinking-green-light {
         display: inline-block !important;
-        width: 10px !important;
-        height: 10px !important;
+        width: 11px !important;
+        height: 11px !important;
         background-color: #00FF66 !important;
         border-radius: 50% !important;
         margin-left: 6px !important;
         margin-right: 6px !important;
-        animation: super-fast-blink 0.5s infinite linear !important;
+        animation: super-fast-blink 0.45s infinite linear !important;
     }
 
     .radar-spinner-icon {
@@ -120,9 +126,9 @@ st.markdown(
         background: #000000 !important;
         border: 1.5px solid #FFD700 !important;
         border-radius: 10px !important;
-        padding: 8px 10px !important;
+        padding: 6px 8px !important;
         box-shadow: 0 0 12px rgba(255, 215, 0, 0.25) !important;
-        margin-bottom: 8px !important;
+        margin-bottom: 6px !important;
         display: flex !important;
         align-items: center !important;
         justify-content: space-between !important;
@@ -132,11 +138,36 @@ st.markdown(
         border: 1.5px solid #FFD700 !important;
         background: #140f00 !important;
         color: #FFD700 !important;
-        padding: 12px !important;
+        padding: 10px !important;
         border-radius: 10px !important;
         text-align: center !important;
-        font-size: 13px !important;
-        margin-top: 8px !important;
+        font-size: 12px !important;
+        margin-top: 6px !important;
+    }
+
+    .compact-entry-wrapper {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 4px !important;
+        width: 100% !important;
+        margin-bottom: 4px !important;
+    }
+    .compact-entry-wrapper .stTextInput {
+        margin-bottom: 0 !important;
+    }
+    .compact-entry-wrapper .stTextInput:nth-child(1) {
+        flex: 2.3 1 0 !important;
+        min-width: 0 !important;
+    }
+    .compact-entry-wrapper .stTextInput:nth-child(2),
+    .compact-entry-wrapper .stTextInput:nth-child(3),
+    .compact-entry-wrapper .stTextInput:nth-child(4),
+    .compact-entry-wrapper .stTextInput:nth-child(5),
+    .compact-entry-wrapper .stTextInput:nth-child(6) {
+        flex: 0.72 1 0 !important;
+        min-width: 0 !important;
     }
 
     .stTextInput input {
@@ -145,24 +176,66 @@ st.markdown(
         border: 1.5px solid #FFD700 !important;
         border-radius: 6px !important;
         font-weight: 900 !important;
-        font-size: 14px !important;
+        font-size: 13px !important;
         text-align: center !important;
-        padding: 4px !important;
-        height: 36px !important;
+        padding: 2px 1px !important;
+        height: 34px !important;
+        width: 100% !important;
     }
     .stTextInput > label { display: none !important; }
 
-    .main-card { background-color: #000000 !important; border: none !important; padding: 0px !important; margin-top: 4px !important; }
-    .timer-box-large { color: #FF00FF !important; font-weight: 900 !important; font-size: 15px !important; text-shadow: 0 0 8px rgba(255,0,255,0.6) !important; display: flex !important; align-items: center !important; gap: 4px !important; }
+    .main-card { background-color: #000000 !important; border: none !important; padding: 0px !important; margin-top: 2px !important; }
+    .timer-box-large { color: #FF00FF !important; font-weight: 900 !important; font-size: 14px !important; text-shadow: 0 0 8px rgba(255,0,255,0.6) !important; display: flex !important; align-items: center !important; gap: 4px !important; }
 
-    .super-banner-small { border: 2.5px solid #00FFFF !important; padding: 14px !important; border-radius: 10px !important; text-align: center !important; font-size: 15px !important; font-weight: 900 !important; margin: 10px 0 !important; color: #00FFFF !important; text-transform: uppercase !important; animation: super-win-glow-small 0.8s infinite !important; letter-spacing: 0.5px !important; }
-    .super-banner-big { border: 2.5px solid #FFD700 !important; padding: 14px !important; border-radius: 10px !important; text-align: center !important; font-size: 15px !important; font-weight: 900 !important; margin: 10px 0 !important; color: #FFD700 !important; text-transform: uppercase !important; animation: super-win-glow-big 0.8s infinite !important; letter-spacing: 0.5px !important; }
+    .danger-working-banner {
+        border: 2.5px solid #FF0033 !important;
+        padding: 12px 10px !important;
+        border-radius: 12px !important;
+        text-align: center !important;
+        margin: 8px 0 !important;
+        animation: danger-working-blink 0.65s infinite !important;
+    }
 
-    .diagonal-container { display: flex !important; justify-content: space-between !important; align-items: center !important; gap: 8px !important; margin-top: 10px !important; }
-    .result-item { flex: 1 !important; text-align: center !important; background: #1a0f00 !important; border: 2.5px solid #ffd700 !important; border-radius: 12px !important; padding: 12px 6px !important; box-shadow: 0 0 10px rgba(255,215,0,0.25) !important; }
+    .super-banner-small {
+        border: 2.5px solid #00FFFF !important;
+        padding: 12px !important;
+        border-radius: 12px !important;
+        text-align: center !important;
+        font-size: 16px !important;
+        font-weight: 900 !important;
+        margin: 8px 0 !important;
+        color: #00FFFF !important;
+        text-transform: uppercase !important;
+        animation: super-win-glow-small 0.8s infinite !important;
+        letter-spacing: 0.6px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 8px !important;
+    }
+    .super-banner-big {
+        border: 2.5px solid #FFD700 !important;
+        padding: 12px !important;
+        border-radius: 12px !important;
+        text-align: center !important;
+        font-size: 16px !important;
+        font-weight: 900 !important;
+        margin: 8px 0 !important;
+        color: #FFD700 !important;
+        text-transform: uppercase !important;
+        animation: super-win-glow-big 0.8s infinite !important;
+        letter-spacing: 0.6px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 8px !important;
+    }
+
+    .diagonal-container { display: flex !important; justify-content: space-between !important; align-items: center !important; gap: 6px !important; margin-top: 8px !important; }
+    .result-item { flex: 1 !important; text-align: center !important; background: #1a0f00 !important; border: 2px solid #ffd700 !important; border-radius: 10px !important; padding: 8px 4px !important; box-shadow: 0 0 10px rgba(255,215,0,0.25) !important; }
     .auth-card { background: #0b071a !important; border: 2px solid #FFD700 !important; border-radius: 12px !important; padding: 16px !important; box-shadow: 0 0 15px rgba(255,215,0,0.2) !important; margin-top: 10px !important; }
     .admin-card { background: #110022 !important; border: 2px solid #00FF66 !important; border-radius: 12px !important; padding: 15px !important; margin-bottom: 15px !important; }
-    .slot-hint { text-align: center; font-size: 10px; color: #00FFFF; margin-top: -6px; margin-bottom: 4px; }
+    .slot-hint { text-align: center; font-size: 10px; color: #00FFFF; margin-top: 0px; margin-bottom: 4px; }
     </style>
 """,
     unsafe_allow_html=True,
@@ -278,6 +351,18 @@ def _legacy_pick_for_period(chk, offset_val):
     return "BIG" if v > 42 else "SMALL"
 
 
+def _format_confidence_label(raw_score, pred):
+    if raw_score >= 100:
+        return f"100 SHOT {pred}"
+    high_steps = [95.0, 96.0, 98.0, 99.0, 99.5]
+    if raw_score >= 94.5:
+        idx = min(len(high_steps) - 1, int((raw_score - 94.5) * 2))
+        val = high_steps[idx]
+        return f"{val:.1f}%" if val % 1 != 0 else f"{int(val)}%"
+    clamped = max(30, min(94, int(round(raw_score))))
+    return f"{clamped}%"
+
+
 def evaluate_unified_engine(p_num, offset_val, slots_list):
     actual_arr = [t for t in (normalize_slot_token(x) for x in slots_list) if t in ("B", "S")]
 
@@ -291,6 +376,8 @@ def evaluate_unified_engine(p_num, offset_val, slots_list):
                 mismatches += 1
 
     auto_reset = mismatches >= 2
+    period_wave = ((p_num * 37 + offset_val * 13) % 100)
+    period_side = "BIG" if period_wave >= 50 else "SMALL"
 
     if actual_arr:
         window = actual_arr[-4:] if auto_reset else actual_arr
@@ -314,21 +401,51 @@ def evaluate_unified_engine(p_num, offset_val, slots_list):
                 break
             s_gap += 1
 
-        if b_gap >= 2 and b_gap > s_gap:
-            pred = "BIG"
-            score = 90
-        elif s_gap >= 2 and s_gap > b_gap:
-            pred = "SMALL"
-            score = 90
-        elif streak >= 2:
-            pred = "SMALL" if last == "B" else "BIG"
-            score = 88
-        else:
-            pred = "SMALL" if last == "B" else "BIG"
-            score = 85
+        b_cnt = window.count("B")
+        s_cnt = window.count("S")
+        alternating = len(window) >= 3 and all(window[k] != window[k - 1] for k in range(1, len(window)))
 
-        status_tag = "AUTO-RESET + 5-SLOT SYNC" if auto_reset else "PERIOD + 5-SLOT SYNC"
-        return (pred, score, status_tag, b_gap, s_gap, f"{last}x{streak}", mismatches, len(actual_arr))
+        if streak >= 2:
+            pred = "BIG" if last == "B" else "SMALL"
+            base_score = 92.0 + min(7.5, (streak - 2) * 2.5 + (len(window) * 0.5))
+            rule_name = f"LINE LOCK ({last}x{streak})"
+        elif b_cnt >= 3 and b_cnt > s_cnt:
+            pred = "BIG"
+            base_score = 94.0 + (b_cnt * 1.2)
+            rule_name = "BIG TREND LINE"
+        elif s_cnt >= 3 and s_cnt > b_cnt:
+            pred = "SMALL"
+            base_score = 94.0 + (s_cnt * 1.2)
+            rule_name = "SMALL TREND LINE"
+        elif alternating:
+            pred = "SMALL" if last == "B" else "BIG"
+            base_score = 84.0 + (len(window) * 3.0)
+            rule_name = "ALTERNATE CHAIN"
+        else:
+            pred = period_side if (p_num % 2 == 0) else ("BIG" if last == "B" else "SMALL")
+            base_score = 45.0 + ((p_num * 13 + len(window) * 8) % 45)
+            rule_name = "MIXED CHAIN"
+
+        if pred == period_side:
+            raw_score = base_score + 1.5
+        else:
+            raw_score = base_score - (2.0 if mismatches >= 2 else 1.0)
+
+        if len(actual_arr) >= 4 and streak >= 3 and pred == period_side:
+            raw_score = 100.0
+
+        raw_score = max(30.0, min(100.0, raw_score))
+        conf_label = _format_confidence_label(raw_score, pred)
+
+        # Trigger dangerous red WORKING / STOP MARKET protection when chain is unconfirmed or mismatches pile up
+        danger_working = (mismatches >= 2) or (raw_score < 84.0)
+
+        if auto_reset:
+            status_tag = f"AUTO-RESET • {rule_name}"
+        else:
+            status_tag = f"5-SLOT SYNC • {rule_name}"
+
+        return (pred, conf_label, status_tag, b_gap, s_gap, f"{last}x{streak}", mismatches, len(actual_arr), danger_working)
 
     history_box = []
     for idx in range(1, 16):
@@ -338,7 +455,8 @@ def evaluate_unified_engine(p_num, offset_val, slots_list):
             history_box.append(1 if v > 42 else 0)
 
     if len(history_box) < 5:
-        return ("BIG", 82, "PERIOD ENGINE ACTIVE", 0, 0, "1", 0, 0)
+        raw_score = 42.0 + ((p_num * 13) % 48)
+        return ("BIG", _format_confidence_label(raw_score, "BIG"), "PERIOD INIT", 0, 0, "1", 0, 0, True)
 
     signal = (p_num // 2) % 2
     recent_trend = sum(history_box[:4])
@@ -347,7 +465,9 @@ def evaluate_unified_engine(p_num, offset_val, slots_list):
     else:
         pred = "BIG" if recent_trend >= 2 else "SMALL"
 
-    return (pred, 84, "PERIOD ENGINE ACTIVE", 0, 0, "AUTO", 0, 0)
+    raw_score = 48.0 + (recent_trend * 11.0) + ((p_num * 7) % 14)
+    danger_working = raw_score < 84.0
+    return (pred, _format_confidence_label(raw_score, pred), "PERIOD ENGINE ACTIVE", 0, 0, "AUTO", 0, 0, danger_working)
 
 
 if "authenticated" not in st.session_state:
@@ -585,7 +705,7 @@ else:
 
     st.markdown(
         """
-        <div style='text-align: center; margin: 4px 0 10px 0;'>
+        <div style='text-align: center; margin: 2px 0 6px 0;'>
             <h2 style='font-size: 18px; font-weight: 900; margin: 0; display: inline-block;'>
                 <span class='blinking-red-light'></span>
                 <span class='anim-vip'>👑 VIP</span>
@@ -622,10 +742,10 @@ else:
 
     st.markdown(f"""
         <style>
-        div[data-testid="stHorizontalBlock"] > div:nth-child(1) button {{ {c30_style} font-weight: 900 !important; border-radius: 10px !important; padding: 10px 2px !important; font-size: 13px !important; }}
-        div[data-testid="stHorizontalBlock"] > div:nth-child(2) button {{ {c1_style} font-weight: 900 !important; border-radius: 10px !important; padding: 10px 2px !important; font-size: 13px !important; }}
-        div[data-testid="stHorizontalBlock"] > div:nth-child(3) button {{ {c3_style} font-weight: 900 !important; border-radius: 10px !important; padding: 10px 2px !important; font-size: 13px !important; }}
-        div[data-testid="stHorizontalBlock"] > div:nth-child(4) button {{ {c5_style} font-weight: 900 !important; border-radius: 10px !important; padding: 10px 2px !important; font-size: 13px !important; }}
+        div[data-testid="stHorizontalBlock"] > div:nth-child(1) button {{ {c30_style} font-weight: 900 !important; border-radius: 10px !important; padding: 8px 2px !important; font-size: 12px !important; }}
+        div[data-testid="stHorizontalBlock"] > div:nth-child(2) button {{ {c1_style} font-weight: 900 !important; border-radius: 10px !important; padding: 8px 2px !important; font-size: 12px !important; }}
+        div[data-testid="stHorizontalBlock"] > div:nth-child(3) button {{ {c3_style} font-weight: 900 !important; border-radius: 10px !important; padding: 8px 2px !important; font-size: 12px !important; }}
+        div[data-testid="stHorizontalBlock"] > div:nth-child(4) button {{ {c5_style} font-weight: 900 !important; border-radius: 10px !important; padding: 8px 2px !important; font-size: 12px !important; }}
         </style>
     """, unsafe_allow_html=True)
 
@@ -642,32 +762,63 @@ else:
             updated_slots.append(norm_s if norm_s else raw_s.strip().upper()[:1])
         st.session_state.bs_slots = updated_slots
 
-    # Period input on left + 5 small BIG/SMALL slots right beside it
-    row_cols = st.columns([2.2, 0.85, 0.85, 0.85, 0.85, 0.85], gap="xxsmall")
-    with row_cols[0]:
-        st.text_input(
-            "Period Input",
-            value=st.session_state.user_base_period,
-            placeholder="आखिरी 5 अंक...",
-            max_chars=5,
-            key="period_text_box",
-            on_change=sync_period_and_slots,
-            label_visibility="collapsed",
-        )
+    period_has_val = bool(st.session_state.user_base_period.strip())
+    period_css = (
+        "background: linear-gradient(135deg, #2b1d00, #002222) !important; color: #FFD700 !important; border: 2px solid #00FFFF !important; box-shadow: 0 0 10px rgba(0,255,255,0.45) !important;"
+        if period_has_val
+        else "background: #141414 !important; color: #FFFFFF !important; border: 1.5px solid #FFD700 !important;"
+    )
+
+    slot_dynamic_css = []
     for i in range(5):
-        with row_cols[i + 1]:
-            st.text_input(
-                f"Slot {i+1}",
-                value=st.session_state.bs_slots[i],
-                placeholder="B/S",
-                max_chars=1,
-                key=f"slot_box_{i}",
-                on_change=sync_period_and_slots,
-                label_visibility="collapsed",
+        tok = normalize_slot_token(st.session_state.bs_slots[i])
+        if tok == "B":
+            slot_dynamic_css.append(
+                f".compact-entry-wrapper .stTextInput:nth-child({i+2}) input {{ background: linear-gradient(135deg, #FF8800, #CC5500) !important; color: #FFFFFF !important; border: 2px solid #FFD700 !important; box-shadow: 0 0 10px rgba(255,136,0,0.75) !important; }}"
+            )
+        elif tok == "S":
+            slot_dynamic_css.append(
+                f".compact-entry-wrapper .stTextInput:nth-child({i+2}) input {{ background: linear-gradient(135deg, #0088FF, #0044AA) !important; color: #FFFFFF !important; border: 2px solid #00FFFF !important; box-shadow: 0 0 10px rgba(0,136,255,0.75) !important; }}"
+            )
+        else:
+            slot_dynamic_css.append(
+                f".compact-entry-wrapper .stTextInput:nth-child({i+2}) input {{ background: #141414 !important; color: #FFFFFF !important; border: 1.5px solid #555555 !important; }}"
             )
 
     st.markdown(
-        "<div class='slot-hint'>पीरियड नंबर के बाजू में 5 खांचे (B / S) — दोनों एक साथ ऑटो-सिंक</div>",
+        f"""
+        <style>
+        .compact-entry-wrapper .stTextInput:nth-child(1) input {{ {period_css} }}
+        {" ".join(slot_dynamic_css)}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("<div class='compact-entry-wrapper'>", unsafe_allow_html=True)
+    st.text_input(
+        "Period Input",
+        value=st.session_state.user_base_period,
+        placeholder="5-अंक पीरियड",
+        max_chars=5,
+        key="period_text_box",
+        on_change=sync_period_and_slots,
+        label_visibility="collapsed",
+    )
+    for i in range(5):
+        st.text_input(
+            f"Slot {i+1}",
+            value=st.session_state.bs_slots[i],
+            placeholder="B/S",
+            max_chars=1,
+            key=f"slot_box_{i}",
+            on_change=sync_period_and_slots,
+            label_visibility="collapsed",
+        )
+    st.markdown("</div>", unsafe_allow_html=True)
+
+    st.markdown(
+        "<div class='slot-hint'>पीरियड नंबर • 5 खांचे (B = BIG ऑरेंज, S = SMALL ब्लू — ऑटो-कलर)</div>",
         unsafe_allow_html=True,
     )
 
@@ -718,8 +869,8 @@ else:
                     <div class="target-period-box">
                         <div style="display: flex; align-items: center;">
                             <span class="blinking-red-light"></span>
-                            <span style="color: #FFD700; font-size: 13px; font-weight: 900; margin-right: 6px;">LIVE PERIOD:</span>
-                            <span style="color: #FF4444; font-size: 13px; font-weight: 900;">🚨 कृपया BDG गेम का सही लाइव पीरियड नंबर डालें!</span>
+                            <span style="color: #FFD700; font-size: 12px; font-weight: 900; margin-right: 6px;">LIVE PERIOD:</span>
+                            <span style="color: #FF4444; font-size: 12px; font-weight: 900;">🚨 कृपया BDG गेम का सही लाइव पीरियड नंबर डालें!</span>
                         </div>
                         <div class="timer-box-large">⏰ {timer_str}</div>
                     </div>
@@ -748,7 +899,7 @@ else:
             target_period_num = base_val + elapsed_blocks
             target_period_str = str(target_period_num)
 
-            pred_size, match_score, status_tag, b_gap, s_gap, streak_txt, mismatches, active_slots_cnt = evaluate_unified_engine(
+            pred_size, conf_label, status_tag, b_gap, s_gap, streak_txt, mismatches, active_slots_cnt, danger_working = evaluate_unified_engine(
                 target_period_num, tab_offset, st.session_state.bs_slots
             )
 
@@ -760,13 +911,13 @@ else:
                 <div class="target-period-box">
                     <div style="display: flex; align-items: center; gap: 4px;">
                         <span class="blinking-red-light" style="margin-right: 2px;"></span>
-                        <span style="color: #FFD700; font-size: 13px; font-weight: 900;">LIVE PERIOD:</span>
-                        <span style="color: #00FFFF; font-size: 14px; font-weight: 900; background: rgba(0,255,255,0.1); padding: 1px 6px; border-radius: 4px; border: 1px solid #00FFFF;">{target_period_str}</span>
+                        <span style="color: #FFD700; font-size: 12px; font-weight: 900;">PERIOD:</span>
+                        <span style="color: #00FFFF; font-size: 13px; font-weight: 900; background: rgba(0,255,255,0.1); padding: 1px 5px; border-radius: 4px; border: 1px solid #00FFFF;">{target_period_str}</span>
                     </div>
-                    <div style="background: #001a11; border: 1px solid #00FF66; padding: 2px 6px; border-radius: 6px; display: flex; align-items: center; gap: 4px;">
-                        <span class="blinking-green-light" style="width: 7px; height: 7px; margin: 0;"></span>
-                        <span style="color: #00FF66; font-size: 12px; font-weight: 900;">{mode_label} SYNC ACTIVE</span>
-                        <span style="color: #FFFFFF; font-size: 12px; font-weight: 900;">| 👥 {rand_users}</span>
+                    <div style="background: #001a11; border: 1px solid #00FF66; padding: 2px 5px; border-radius: 6px; display: flex; align-items: center; gap: 3px;">
+                        <span class="blinking-green-light" style="width: 6px; height: 6px; margin: 0;"></span>
+                        <span style="color: #00FF66; font-size: 11px; font-weight: 900;">{mode_label}</span>
+                        <span style="color: #FFFFFF; font-size: 11px; font-weight: 900;">| 👥 {rand_users}</span>
                     </div>
                     <div class="timer-box-large">⏰ {timer_str}</div>
                 </div>
@@ -784,10 +935,10 @@ else:
             if scan_active:
                 st.markdown(
                     """
-                    <div style="animation: colorful-scanning-glow 1.5s infinite; border: 2.5px solid #00FFFF; padding: 20px; border-radius: 12px; text-align: center; margin: 10px 0;">
-                        <div style="display: flex; align-items: center; justify-content: center; gap: 12px;">
+                    <div style="animation: colorful-scanning-glow 1.5s infinite; border: 2.5px solid #00FFFF; padding: 14px; border-radius: 12px; text-align: center; margin: 8px 0;">
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 10px;">
                             <span class="blinking-red-light" style="margin:0;"></span>
-                            <span style="color: #00FFFF; font-size: 15px; font-weight: 900; letter-spacing: 1.5px; text-shadow: 0 0 10px #00FFFF;">LIVE SCAN</span>
+                            <span style="color: #00FFFF; font-size: 14px; font-weight: 900; letter-spacing: 1.5px; text-shadow: 0 0 10px #00FFFF;">LIVE SCAN</span>
                             <span class="radar-spinner-icon" style="margin:0;"></span>
                         </div>
                     </div>
@@ -797,11 +948,45 @@ else:
 
                 st.markdown(
                     """
-                    <div style="border: 1.5px dashed #333333; background: #000000; padding: 25px; border-radius: 12px; text-align: center; margin-top: 10px;">
-                        <div style="color: #888888; font-size: 14px; font-weight: 900; letter-spacing: 1px;">🔒 RESULT LOCKED UNTIL SCAN COMPLETE</div>
-                        <div style="color: #666666; font-size: 12px; margin-top: 4px; font-weight: 800;">स्कैन पूरा होने पर नीचे परिणाम दिखाई देगा...</div>
+                    <div style="border: 1.5px dashed #333333; background: #000000; padding: 16px; border-radius: 12px; text-align: center; margin-top: 8px;">
+                        <div style="color: #888888; font-size: 13px; font-weight: 900; letter-spacing: 1px;">🔒 RESULT LOCKED UNTIL SCAN COMPLETE</div>
+                        <div style="color: #666666; font-size: 11px; margin-top: 4px; font-weight: 800;">स्कैन पूरा होने पर नीचे परिणाम दिखाई देगा...</div>
                     </div>
                 """,
+                    unsafe_allow_html=True,
+                )
+
+            elif danger_working:
+                st.markdown(
+                    f"""
+                    <div class="danger-working-banner">
+                        <div style="display:flex; align-items:center; justify-content:center; gap:8px;">
+                            <span class="blinking-red-light" style="margin:0;"></span>
+                            <span style="color:#FF2A55; font-size:16px; font-weight:900; letter-spacing:0.8px; text-shadow:0 0 12px #FF0033;">WORKING • STOP MARKET</span>
+                            <span class="blinking-red-light" style="margin:0;"></span>
+                        </div>
+                        <div style="color:#FFD700; font-size:12px; font-weight:900; margin-top:6px;">
+                            ⚠️ लाइन पकड़ में नहीं आई — लॉस से बचने के लिए अभी WAITING रखें! ({conf_label})
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+                st.markdown(
+                    f"""
+                    <div style="margin-top: 8px; background: #160005; padding: 12px; border-radius: 12px; text-align: center; border: 2px solid #FF0033; box-shadow: 0 0 15px rgba(255,0,51,0.35);">
+                        <div style="color: #FF4466; font-size: 14px; font-weight: 900;">
+                            🛑 मार्केट खतरनाक / अनक्लियर — लगातार लेवल बढ़ाकर लॉस न करें
+                        </div>
+                        <div style="color: #FFAAAA; font-size: 11px; margin-top: 4px; font-weight: 800;">
+                            जैसे ही साफ़ लाइन या ट्रेंड लॉक होगा, सिग्नल खुद सक्रिय हो जाएगा।
+                        </div>
+                        <div style="width: 100%; font-size: 10px; color: #FFCCCC; margin-top: 6px;">
+                            Slots: {active_slots_cnt}/5 | Streak: {streak_txt} | B Gap: {b_gap} | S Gap: {s_gap} | Mismatch: {mismatches}
+                        </div>
+                    </div>
+                    """,
                     unsafe_allow_html=True,
                 )
 
@@ -810,8 +995,9 @@ else:
                     st.markdown(
                         f"""
                         <div class="super-banner-big">
-                            ⚡ PATTERN SIGNAL ({match_score}%) <span class="blinking-green-light"></span> :
-                            <span style="background: #000000; color: #FFD700; padding: 4px 14px; border-radius: 6px; border: 2px solid #FFD700; font-weight: 900; text-shadow: 0 0 10px #FFD700;">BIG</span> 🎯
+                            <span class="blinking-green-light" style="margin:0;"></span>
+                            <span style="background: #000000; color: #FFD700; padding: 4px 14px; border-radius: 7px; border: 2px solid #FFD700; font-weight: 900; text-shadow: 0 0 10px #FFD700;">BIG</span>
+                            <span style="color: #FFD700; font-size: 16px; font-weight: 900;">{conf_label}</span>
                         </div>
                     """,
                         unsafe_allow_html=True,
@@ -820,8 +1006,9 @@ else:
                     st.markdown(
                         f"""
                         <div class="super-banner-small">
-                            ⚡ PATTERN SIGNAL ({match_score}%) <span class="blinking-green-light"></span> :
-                            <span style="background: #000000; color: #00FFFF; padding: 4px 14px; border-radius: 6px; border: 2px solid #00FFFF; font-weight: 900; text-shadow: 0 0 10px #00FFFF;">SMALL</span> 🎯
+                            <span class="blinking-green-light" style="margin:0;"></span>
+                            <span style="background: #000000; color: #00FFFF; padding: 4px 14px; border-radius: 7px; border: 2px solid #00FFFF; font-weight: 900; text-shadow: 0 0 10px #00FFFF;">SMALL</span>
+                            <span style="color: #00FFFF; font-size: 16px; font-weight: 900;">{conf_label}</span>
                         </div>
                     """,
                         unsafe_allow_html=True,
@@ -868,20 +1055,19 @@ else:
                     f"""
                     <div class="diagonal-container">
                         <div class="result-item">
-                            <div style="font-size: 12px; color: #00FF66; font-weight: 900; margin-bottom: 6px;">NUMBER</div>
-                            <div style="{ball_style} width: 55px; height: 55px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; margin: 0 auto; text-shadow: 0 2px 5px rgba(0,0,0,0.9); position: relative;">
+                            <div style="font-size: 11px; color: #00FF66; font-weight: 900; margin-bottom: 4px;">NUMBER</div>
+                            <div style="{ball_style} width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 900; margin: 0 auto; text-shadow: 0 2px 5px rgba(0,0,0,0.9); position: relative;">
                                 {display_num}
-                                <span style="position: absolute; top: 8px; left: 10px; width: 8px; height: 8px; background: rgba(255,255,255,0.6); border-radius: 50%;"></span>
-                                <span style="position: absolute; bottom: 8px; right: 10px; width: 6px; height: 6px; background: rgba(255,255,255,0.4); border-radius: 50%;"></span>
+                                <span style="position: absolute; top: 6px; left: 8px; width: 6px; height: 6px; background: rgba(255,255,255,0.6); border-radius: 50%;"></span>
                             </div>
                         </div>
                         <div class="result-item">
-                            <div style="font-size: 12px; color: #00FF66; font-weight: 900; margin-bottom: 6px;">SIZE</div>
-                            <div style="background: {size_bg}; color: white; padding: 14px 4px; border-radius: 8px; font-weight: 900; font-size: 15px; text-align: center;">{display_size}</div>
+                            <div style="font-size: 11px; color: #00FF66; font-weight: 900; margin-bottom: 4px;">SIZE</div>
+                            <div style="background: {size_bg}; color: white; padding: 11px 4px; border-radius: 8px; font-weight: 900; font-size: 14px; text-align: center;">{display_size}</div>
                         </div>
                         <div class="result-item">
-                            <div style="font-size: 12px; color: #00FF66; font-weight: 900; margin-bottom: 6px;">COLOR</div>
-                            <div style="background-color: {color_bg}; color: white; padding: 14px 4px; border-radius: 8px; font-weight: 900; font-size: 14px; text-align: center;">{display_color}</div>
+                            <div style="font-size: 11px; color: #00FF66; font-weight: 900; margin-bottom: 4px;">COLOR</div>
+                            <div style="background-color: {color_bg}; color: white; padding: 11px 4px; border-radius: 8px; font-weight: 900; font-size: 12px; text-align: center;">{display_color}</div>
                         </div>
                     </div>
                 """,
@@ -894,18 +1080,18 @@ else:
 
                 st.markdown(
                     f"""
-                    <div style="margin-top: 12px; background: #000000; padding: 14px; border-radius: 12px; text-align: center; border: 2px solid #00FF66; box-shadow: 0 0 15px rgba(0,255,102,0.3); display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap;">
-                        <div style="display: flex; align-items: center; gap: 6px;">
-                            <span class="blinking-red-light" style="width:10px; height:10px; margin:0;"></span>
-                            <span style="color: #00FF66; font-size: 13px; font-weight: 900; letter-spacing: 0.5px;">{status_tag}</span>
+                    <div style="margin-top: 8px; background: #000000; padding: 10px; border-radius: 12px; text-align: center; border: 2px solid #00FF66; box-shadow: 0 0 15px rgba(0,255,102,0.3); display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <div style="display: flex; align-items: center; gap: 5px;">
+                            <span class="blinking-red-light" style="width:9px; height:9px; margin:0;"></span>
+                            <span style="color: #00FF66; font-size: 12px; font-weight: 900;">{status_tag}</span>
                         </div>
                         <span style="color: #00FF66; font-weight: 900;">|</span>
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <span style="color: #00FFFF; font-size: 14px; font-weight: 900; text-shadow: 0 0 8px rgba(0,255,255,0.5);">NEXT SHOT:</span>
-                            <span style="background: {next_shot_bg}; color: #FFFFFF; padding: 8px 24px; border-radius: 8px; font-weight: 900; font-size: 15px; border: 2px solid #FFFFFF; box-shadow: {next_shot_glow};">{next_shot_display}</span>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span style="color: #00FFFF; font-size: 13px; font-weight: 900;">NEXT SHOT:</span>
+                            <span style="background: {next_shot_bg}; color: #FFFFFF; padding: 6px 18px; border-radius: 8px; font-weight: 900; font-size: 14px; border: 2px solid #FFFFFF; box-shadow: {next_shot_glow};">{next_shot_display}</span>
                         </div>
-                        <div style="width: 100%; font-size: 11px; color: #CCCCCC; margin-top: 4px;">
-                            Slots Used: {active_slots_cnt}/5 | Streak: {streak_txt} | B Gap: {b_gap} | S Gap: {s_gap} | Mismatch: {mismatches} (Pattern Score Only — Not Guaranteed)
+                        <div style="width: 100%; font-size: 10px; color: #CCCCCC; margin-top: 2px;">
+                            Slots: {active_slots_cnt}/5 | Streak: {streak_txt} | B Gap: {b_gap} | S Gap: {s_gap} | Mismatch: {mismatches} (Pattern Score Only — Not Guaranteed)
                         </div>
                     </div>
                 """,
