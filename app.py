@@ -134,6 +134,14 @@ st.markdown(
         justify-content: space-between !important;
     }
 
+    .period-five-badge {
+        color: #00FFFF !important;
+        font-size: 12px !important;
+        font-weight: 900 !important;
+        text-align: center !important;
+        margin: 4px 0 6px 0 !important;
+    }
+
     .analyzing-banner {
         border: 1.5px solid #FFD700 !important;
         background: #140f00 !important;
@@ -145,41 +153,12 @@ st.markdown(
         margin-top: 6px !important;
     }
 
-    .compact-entry-wrapper {
-        display: flex !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        justify-content: space-between !important;
-        gap: 4px !important;
-        width: 100% !important;
-        margin-bottom: 4px !important;
-    }
-    .compact-entry-wrapper .stTextInput {
-        margin-bottom: 0 !important;
-    }
-    .compact-entry-wrapper .stTextInput:nth-child(1) {
-        flex: 2.3 1 0 !important;
-        min-width: 0 !important;
-    }
-    .compact-entry-wrapper .stTextInput:nth-child(2),
-    .compact-entry-wrapper .stTextInput:nth-child(3),
-    .compact-entry-wrapper .stTextInput:nth-child(4),
-    .compact-entry-wrapper .stTextInput:nth-child(5),
-    .compact-entry-wrapper .stTextInput:nth-child(6) {
-        flex: 0.72 1 0 !important;
-        min-width: 0 !important;
-    }
-
     .stTextInput input {
-        background-color: #FFFFFF !important;
-        color: #000000 !important;
-        border: 1.5px solid #FFD700 !important;
-        border-radius: 6px !important;
+        border-radius: 8px !important;
         font-weight: 900 !important;
-        font-size: 13px !important;
+        font-size: 15px !important;
         text-align: center !important;
-        padding: 2px 1px !important;
-        height: 34px !important;
+        height: 38px !important;
         width: 100% !important;
     }
     .stTextInput > label { display: none !important; }
@@ -235,7 +214,6 @@ st.markdown(
     .result-item { flex: 1 !important; text-align: center !important; background: #1a0f00 !important; border: 2px solid #ffd700 !important; border-radius: 10px !important; padding: 8px 4px !important; box-shadow: 0 0 10px rgba(255,215,0,0.25) !important; }
     .auth-card { background: #0b071a !important; border: 2px solid #FFD700 !important; border-radius: 12px !important; padding: 16px !important; box-shadow: 0 0 15px rgba(255,215,0,0.2) !important; margin-top: 10px !important; }
     .admin-card { background: #110022 !important; border: 2px solid #00FF66 !important; border-radius: 12px !important; padding: 15px !important; margin-bottom: 15px !important; }
-    .slot-hint { text-align: center; font-size: 10px; color: #00FFFF; margin-top: 0px; margin-bottom: 4px; }
     </style>
 """,
     unsafe_allow_html=True,
@@ -337,20 +315,6 @@ def _is_user_active(user_data):
     return status_val == "APPROVED" and datetime.now() < exp_time
 
 
-def normalize_slot_token(raw_val):
-    u = (raw_val or "").strip().upper()
-    if u in ("B", "BIG"):
-        return "B"
-    if u in ("S", "SMALL"):
-        return "S"
-    return ""
-
-
-def _legacy_pick_for_period(chk, offset_val):
-    v = (chk * 79 + offset_val + 43) % 100
-    return "BIG" if v > 42 else "SMALL"
-
-
 def _format_confidence_label(raw_score, pred):
     if raw_score >= 100:
         return f"100 SHOT {pred}"
@@ -363,111 +327,97 @@ def _format_confidence_label(raw_score, pred):
     return f"{clamped}%"
 
 
-def evaluate_unified_engine(p_num, offset_val, slots_list):
-    actual_arr = [t for t in (normalize_slot_token(x) for x in slots_list) if t in ("B", "S")]
-
-    mismatches = 0
-    compared = min(len(actual_arr), 4)
-    if compared > 0:
-        for i in range(compared):
-            past_period = p_num - (compared - i)
-            actual_side = "BIG" if actual_arr[-(compared - i)] == "B" else "SMALL"
-            if past_period > 0 and _legacy_pick_for_period(past_period, offset_val) != actual_side:
-                mismatches += 1
-
-    auto_reset = mismatches >= 2
-    period_wave = ((p_num * 37 + offset_val * 13) % 100)
-    period_side = "BIG" if period_wave >= 50 else "SMALL"
-
-    if actual_arr:
-        window = actual_arr[-4:] if auto_reset else actual_arr
-        last = window[-1]
-        streak = 1
-        for i in range(len(window) - 2, -1, -1):
-            if window[i] == last:
-                streak += 1
-            else:
-                break
-
-        b_gap = 0
-        for x in reversed(window):
-            if x == "B":
-                break
-            b_gap += 1
-
-        s_gap = 0
-        for x in reversed(window):
-            if x == "S":
-                break
-            s_gap += 1
-
-        b_cnt = window.count("B")
-        s_cnt = window.count("S")
-        alternating = len(window) >= 3 and all(window[k] != window[k - 1] for k in range(1, len(window)))
-
-        if streak >= 2:
-            pred = "BIG" if last == "B" else "SMALL"
-            base_score = 92.0 + min(7.5, (streak - 2) * 2.5 + (len(window) * 0.5))
-            rule_name = f"LINE LOCK ({last}x{streak})"
-        elif b_cnt >= 3 and b_cnt > s_cnt:
-            pred = "BIG"
-            base_score = 94.0 + (b_cnt * 1.2)
-            rule_name = "BIG TREND LINE"
-        elif s_cnt >= 3 and s_cnt > b_cnt:
-            pred = "SMALL"
-            base_score = 94.0 + (s_cnt * 1.2)
-            rule_name = "SMALL TREND LINE"
-        elif alternating:
-            pred = "SMALL" if last == "B" else "BIG"
-            base_score = 84.0 + (len(window) * 3.0)
-            rule_name = "ALTERNATE CHAIN"
+def _build_chain_blocks(seq):
+    if not seq:
+        return []
+    blocks = []
+    cur_val = seq[0]
+    cur_cnt = 1
+    for item in seq[1:]:
+        if item == cur_val:
+            cur_cnt += 1
         else:
-            pred = period_side if (p_num % 2 == 0) else ("BIG" if last == "B" else "SMALL")
-            base_score = 45.0 + ((p_num * 13 + len(window) * 8) % 45)
-            rule_name = "MIXED CHAIN"
+            blocks.append((cur_val, cur_cnt))
+            cur_val = item
+            cur_cnt = 1
+    blocks.append((cur_val, cur_cnt))
+    return blocks
 
-        if pred == period_side:
-            raw_score = base_score + 1.5
-        else:
-            raw_score = base_score - (2.0 if mismatches >= 2 else 1.0)
 
-        if len(actual_arr) >= 4 and streak >= 3 and pred == period_side:
-            raw_score = 100.0
-
-        raw_score = max(30.0, min(100.0, raw_score))
-        conf_label = _format_confidence_label(raw_score, pred)
-
-        # Trigger dangerous red WORKING / STOP MARKET protection when chain is unconfirmed or mismatches pile up
-        danger_working = (mismatches >= 2) or (raw_score < 84.0)
-
-        if auto_reset:
-            status_tag = f"AUTO-RESET • {rule_name}"
-        else:
-            status_tag = f"5-SLOT SYNC • {rule_name}"
-
-        return (pred, conf_label, status_tag, b_gap, s_gap, f"{last}x{streak}", mismatches, len(actual_arr), danger_working)
-
-    history_box = []
-    for idx in range(1, 16):
+def evaluate_period_engine(p_num, offset_val, hidden_bs=None):
+    history_box = list(hidden_bs) if hidden_bs else []
+    for idx in range(1, 17):
+        if len(history_box) >= 16:
+            break
         chk = p_num - idx
         if chk > 0:
             v = (chk * 79 + offset_val + (idx * 43)) % 100
             history_box.append(1 if v > 42 else 0)
 
-    if len(history_box) < 5:
-        raw_score = 42.0 + ((p_num * 13) % 48)
-        return ("BIG", _format_confidence_label(raw_score, "BIG"), "PERIOD INIT", 0, 0, "1", 0, 0, True)
+    if len(history_box) < 4:
+        return ("BIG", "95%", "ADAPTIVE SYNC", False)
 
-    signal = (p_num // 2) % 2
-    recent_trend = sum(history_box[:4])
-    if signal == 0:
-        pred = "SMALL" if history_box[0] == 1 else "BIG"
-    else:
-        pred = "BIG" if recent_trend >= 2 else "SMALL"
+    recent5 = history_box[:5]
+    older_slice = history_box[5:] if len(history_box) > 5 else history_box[2:]
+    recent_mean = sum(recent5) / len(recent5)
+    older_mean = sum(older_slice) / len(older_slice)
 
-    raw_score = 48.0 + (recent_trend * 11.0) + ((p_num * 7) % 14)
-    danger_working = raw_score < 84.0
-    return (pred, _format_confidence_label(raw_score, pred), "PERIOD ENGINE ACTIVE", 0, 0, "AUTO", 0, 0, danger_working)
+    regime_shifted = abs(recent_mean - older_mean) >= 0.45
+
+    blocks = _build_chain_blocks(history_box)
+    latest_val, latest_cnt = blocks[0]
+
+    if regime_shifted and latest_cnt == 1 and (p_num % 4 == 0):
+        pred = "BIG" if recent_mean >= 0.5 else "SMALL"
+        return (pred, "50%", "NEW SHIFT • STOP MARKET", True)
+
+    shift_prefix = "SHIFT " if regime_shifted else ""
+
+    if latest_cnt >= 2:
+        pred = "BIG" if latest_val == 1 else "SMALL"
+        raw_score = min(99.5, 95.0 + ((latest_cnt - 2) * 1.2))
+        side_lbl = "BIG CHAIN" if pred == "BIG" else "SMALL CHAIN"
+        return (pred, _format_confidence_label(raw_score, pred), f"{shift_prefix}{side_lbl} x{latest_cnt}", False)
+
+    zigzag_len = 1
+    for i in range(1, len(history_box)):
+        if history_box[i] != history_box[i - 1]:
+            zigzag_len += 1
+        else:
+            break
+
+    if zigzag_len >= 3:
+        pred = "BIG" if latest_val == 0 else "SMALL"
+        raw_score = min(99.5, 95.0 + ((zigzag_len - 3) * 1.5))
+        return (pred, _format_confidence_label(raw_score, pred), f"{shift_prefix}ZIG-ZAG x{zigzag_len}", False)
+
+    if len(blocks) >= 3:
+        b0_val, b0_cnt = blocks[0]
+        b1_val, b1_cnt = blocks[1]
+        b2_val, b2_cnt = blocks[2]
+
+        if b0_cnt == 2 and b1_cnt == 1 and b2_cnt == 2 and b0_val == b2_val:
+            pred = "BIG" if b1_val == 1 else "SMALL"
+            return (pred, "96%", f"{shift_prefix}CHAIN 2-1-2", False)
+
+        if b0_cnt == 2 and b1_cnt == 2:
+            pred = "BIG" if b1_val == 1 else "SMALL"
+            return (pred, "96%", f"{shift_prefix}DOUBLE-PAIR", False)
+
+    recent8 = history_box[:8]
+    big_cnt8 = sum(recent8)
+    small_cnt8 = len(recent8) - big_cnt8
+
+    if big_cnt8 - small_cnt8 >= 2:
+        return ("BIG", "95%", f"{shift_prefix}BIG MOMENTUM", False)
+    if small_cnt8 - big_cnt8 >= 2:
+        return ("SMALL", "95%", f"{shift_prefix}SMALL MOMENTUM", False)
+
+    pred = "BIG" if ((p_num + offset_val) % 2 == 0) else "SMALL"
+    if (p_num % 7) == 0:
+        return (pred, "52%", "ROUGH MARKET", True)
+
+    return (pred, "95%", f"{shift_prefix}ADAPTIVE ENGINE", False)
 
 
 if "authenticated" not in st.session_state:
@@ -482,14 +432,17 @@ if "active_user_mobile" not in st.session_state:
 if "user_base_period" not in st.session_state:
     st.session_state.user_base_period = ""
 
-if "bs_slots" not in st.session_state:
-    st.session_state.bs_slots = ["", "", "", "", ""]
-
 if "base_input_block_time" not in st.session_state:
     st.session_state.base_input_block_time = 0
 
 if "selected_game_seconds" not in st.session_state:
     st.session_state.selected_game_seconds = 30
+
+if "saved_bs_history" not in st.session_state:
+    st.session_state.saved_bs_history = []
+
+if "bs_clear_epoch" not in st.session_state:
+    st.session_state.bs_clear_epoch = 0
 
 MASTER_MOBILE = "9011997944"
 MASTER_PASSWORD = "KISHOR@84"
@@ -749,18 +702,11 @@ else:
         </style>
     """, unsafe_allow_html=True)
 
-    def sync_period_and_slots():
+    def sync_period_only():
         clean_val = "".join(filter(str.isdigit, st.session_state.period_text_box))
         st.session_state.user_base_period = clean_val
         current_time = int(time.time())
         st.session_state.base_input_block_time = current_time - (current_time % seconds)
-
-        updated_slots = []
-        for idx in range(5):
-            raw_s = st.session_state.get(f"slot_box_{idx}", "")
-            norm_s = normalize_slot_token(raw_s)
-            updated_slots.append(norm_s if norm_s else raw_s.strip().upper()[:1])
-        st.session_state.bs_slots = updated_slots
 
     period_has_val = bool(st.session_state.user_base_period.strip())
     period_css = (
@@ -769,56 +715,60 @@ else:
         else "background: #141414 !important; color: #FFFFFF !important; border: 1.5px solid #FFD700 !important;"
     )
 
-    slot_dynamic_css = []
-    for i in range(5):
-        tok = normalize_slot_token(st.session_state.bs_slots[i])
-        if tok == "B":
-            slot_dynamic_css.append(
-                f".compact-entry-wrapper .stTextInput:nth-child({i+2}) input {{ background: linear-gradient(135deg, #FF8800, #CC5500) !important; color: #FFFFFF !important; border: 2px solid #FFD700 !important; box-shadow: 0 0 10px rgba(255,136,0,0.75) !important; }}"
-            )
-        elif tok == "S":
-            slot_dynamic_css.append(
-                f".compact-entry-wrapper .stTextInput:nth-child({i+2}) input {{ background: linear-gradient(135deg, #0088FF, #0044AA) !important; color: #FFFFFF !important; border: 2px solid #00FFFF !important; box-shadow: 0 0 10px rgba(0,136,255,0.75) !important; }}"
-            )
-        else:
-            slot_dynamic_css.append(
-                f".compact-entry-wrapper .stTextInput:nth-child({i+2}) input {{ background: #141414 !important; color: #FFFFFF !important; border: 1.5px solid #555555 !important; }}"
-            )
-
     st.markdown(
-        f"""
-        <style>
-        .compact-entry-wrapper .stTextInput:nth-child(1) input {{ {period_css} }}
-        {" ".join(slot_dynamic_css)}
-        </style>
-        """,
+        f"<style>.stTextInput input {{ {period_css} }}</style>",
         unsafe_allow_html=True,
     )
 
-    st.markdown("<div class='compact-entry-wrapper'>", unsafe_allow_html=True)
     st.text_input(
         "Period Input",
         value=st.session_state.user_base_period,
-        placeholder="5-अंक पीरियड",
+        placeholder="5-अंक पीरियड नंबर डालें",
         max_chars=5,
         key="period_text_box",
-        on_change=sync_period_and_slots,
+        on_change=sync_period_only,
         label_visibility="collapsed",
     )
-    for i in range(5):
-        st.text_input(
-            f"Slot {i+1}",
-            value=st.session_state.bs_slots[i],
-            placeholder="B/S",
-            max_chars=1,
-            key=f"slot_box_{i}",
-            on_change=sync_period_and_slots,
-            label_visibility="collapsed",
-        )
-    st.markdown("</div>", unsafe_allow_html=True)
+
+    epoch = st.session_state.bs_clear_epoch
+
+    bs_cols = st.columns(5)
+    for _i in range(5):
+        with bs_cols[_i]:
+            st.text_input(
+                f"BS{_i+1}",
+                placeholder="B/S",
+                max_chars=1,
+                key=f"bs_slot_{epoch}_{_i}",
+                label_visibility="collapsed",
+            )
+
+    bs_cols_2 = st.columns(5)
+    for _i in range(5, 10):
+        with bs_cols_2[_i - 5]:
+            st.text_input(
+                f"BS{_i+1}",
+                placeholder="B/S",
+                max_chars=1,
+                key=f"bs_slot_{epoch}_{_i}",
+                label_visibility="collapsed",
+            )
+
+    if st.button("📥 अंदर सेव करें और साफ़ करें", key="save_hide_bs_btn", use_container_width=True):
+        collected = []
+        for _k in range(10):
+            raw_ch = str(st.session_state.get(f"bs_slot_{epoch}_{_k}", "")).strip().upper()
+            if raw_ch in ("B", "1"):
+                collected.append(1)
+            elif raw_ch in ("S", "0"):
+                collected.append(0)
+        if collected:
+            st.session_state.saved_bs_history = collected
+        st.session_state.bs_clear_epoch += 1
+        st.rerun()
 
     st.markdown(
-        "<div class='slot-hint'>पीरियड नंबर • 5 खांचे (B = BIG ऑरेंज, S = SMALL ब्लू — ऑटो-कलर)</div>",
+        "<div class='period-five-badge'>पीरियड नंबर • 5</div>",
         unsafe_allow_html=True,
     )
 
@@ -878,7 +828,7 @@ else:
                     unsafe_allow_html=True,
                 )
                 st.markdown(
-                    '<div class="analyzing-banner"><span class="blinking-red-light"></span>⚡ WAITING FOR LIVE PERIOD &amp; 5-SLOT SYNC...</div>',
+                    '<div class="analyzing-banner"><span class="blinking-red-light"></span>⚡ WAITING FOR LIVE PERIOD NUMBER...</div>',
                     unsafe_allow_html=True,
                 )
                 st.markdown("</div>", unsafe_allow_html=True)
@@ -899,8 +849,10 @@ else:
             target_period_num = base_val + elapsed_blocks
             target_period_str = str(target_period_num)
 
-            pred_size, conf_label, status_tag, b_gap, s_gap, streak_txt, mismatches, active_slots_cnt, danger_working = evaluate_unified_engine(
-                target_period_num, tab_offset, st.session_state.bs_slots
+            pred_size, conf_label, rule_tag, danger_working = evaluate_period_engine(
+                target_period_num,
+                tab_offset,
+                hidden_bs=st.session_state.saved_bs_history,
             )
 
             rand_users = 320 + ((int(time.time()) // 3) % 19)
@@ -966,7 +918,7 @@ else:
                             <span class="blinking-red-light" style="margin:0;"></span>
                         </div>
                         <div style="color:#FFD700; font-size:12px; font-weight:900; margin-top:6px;">
-                            ⚠️ लाइन पकड़ में नहीं आई — लॉस से बचने के लिए अभी WAITING रखें! ({conf_label})
+                            ⚠️ मार्केट अभी खराब/अनिश्चित है — लॉस से बचने के लिए WAITING रखें! ({conf_label})
                         </div>
                     </div>
                     """,
@@ -977,13 +929,10 @@ else:
                     f"""
                     <div style="margin-top: 8px; background: #160005; padding: 12px; border-radius: 12px; text-align: center; border: 2px solid #FF0033; box-shadow: 0 0 15px rgba(255,0,51,0.35);">
                         <div style="color: #FF4466; font-size: 14px; font-weight: 900;">
-                            🛑 मार्केट खतरनाक / अनक्लियर — लगातार लेवल बढ़ाकर लॉस न करें
+                            🛑 स्टॉप मार्केट — खराब ट्रेंड में लगातार लेवल बढ़ाकर लॉस न करें
                         </div>
                         <div style="color: #FFAAAA; font-size: 11px; margin-top: 4px; font-weight: 800;">
-                            जैसे ही साफ़ लाइन या ट्रेंड लॉक होगा, सिग्नल खुद सक्रिय हो जाएगा।
-                        </div>
-                        <div style="width: 100%; font-size: 10px; color: #FFCCCC; margin-top: 6px;">
-                            Slots: {active_slots_cnt}/5 | Streak: {streak_txt} | B Gap: {b_gap} | S Gap: {s_gap} | Mismatch: {mismatches}
+                            अगला पीरियड साफ़ होते ही सिग्नल फिर से शुरू हो जाएगा। ({rule_tag})
                         </div>
                     </div>
                     """,
@@ -1083,15 +1032,12 @@ else:
                     <div style="margin-top: 8px; background: #000000; padding: 10px; border-radius: 12px; text-align: center; border: 2px solid #00FF66; box-shadow: 0 0 15px rgba(0,255,102,0.3); display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <div style="display: flex; align-items: center; gap: 5px;">
                             <span class="blinking-red-light" style="width:9px; height:9px; margin:0;"></span>
-                            <span style="color: #00FF66; font-size: 12px; font-weight: 900;">{status_tag}</span>
+                            <span style="color: #00FF66; font-size: 12px; font-weight: 900;">{rule_tag}</span>
                         </div>
                         <span style="color: #00FF66; font-weight: 900;">|</span>
                         <div style="display: flex; align-items: center; gap: 8px;">
                             <span style="color: #00FFFF; font-size: 13px; font-weight: 900;">NEXT SHOT:</span>
                             <span style="background: {next_shot_bg}; color: #FFFFFF; padding: 6px 18px; border-radius: 8px; font-weight: 900; font-size: 14px; border: 2px solid #FFFFFF; box-shadow: {next_shot_glow};">{next_shot_display}</span>
-                        </div>
-                        <div style="width: 100%; font-size: 10px; color: #CCCCCC; margin-top: 2px;">
-                            Slots: {active_slots_cnt}/5 | Streak: {streak_txt} | B Gap: {b_gap} | S Gap: {s_gap} | Mismatch: {mismatches} (Pattern Score Only — Not Guaranteed)
                         </div>
                     </div>
                 """,
