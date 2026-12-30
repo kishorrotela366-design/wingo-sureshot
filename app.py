@@ -261,6 +261,34 @@ DATA_FILE = ".bdg_store_core.json"
 BACKUP_DATA_FILE = ".bdg_store_backup.json"
 
 
+def _speak_once_for_period(period_key, spoken_text):
+  """Speaks spoken_text once per period_key at loud volume using speechSynthesis."""
+  if st.session_state.get("last_spoken_period_key") == period_key:
+    return
+  st.session_state.last_spoken_period_key = period_key
+  safe_txt = spoken_text.replace("\\", "").replace("'", "")
+  st.markdown(
+      f"""
+      <script>
+      (function() {{
+          try {{
+              if ('speechSynthesis' in window) {{
+                  window.speechSynthesis.cancel();
+                  var utter = new SpeechSynthesisUtterance('{safe_txt}');
+                  utter.lang = 'hi-IN';
+                  utter.volume = 1.0;
+                  utter.rate = 0.92;
+                  utter.pitch = 1.05;
+                  window.speechSynthesis.speak(utter);
+              }}
+          }} catch (e) {{}}
+      }})();
+      </script>
+      """,
+      unsafe_allow_html=True,
+  )
+
+
 def parse_expiry_date(exp_val):
   if isinstance(exp_val, datetime):
     return exp_val
@@ -356,21 +384,6 @@ def _is_user_active(user_data):
   return status_val == "APPROVED" and datetime.now() < exp_time
 
 
-def _format_confidence_label(raw_score, pred, allow_100=False):
-  if raw_score >= 100 and allow_100:
-    return f"100 SHOT {pred}"
-  ladder = [60, 65, 70, 80, 85, 90, 95]
-  if raw_score <= 60:
-    return "60%"
-  if raw_score >= 95:
-    return "95%"
-  chosen = ladder[0]
-  for step in ladder:
-    if raw_score >= step:
-      chosen = step
-  return f"{chosen}%"
-
-
 def _build_chain_blocks(seq):
   if not seq:
     return []
@@ -388,22 +401,143 @@ def _build_chain_blocks(seq):
   return blocks
 
 
+def _detect_mega_streak(seq):
+  if not seq:
+    return None
+  first_val = seq[0]
+  run_len = 1
+  for item in seq[1:]:
+    if item == first_val:
+      run_len += 1
+    else:
+      break
+  if run_len >= 8:
+    pred = "BIG" if first_val == 1 else "SMALL"
+    side = "BIG" if first_val == 1 else "SMALL"
+    return (pred, f"MEGA {side} STREAK x{run_len}", True)
+  return None
+
+
+def _detect_equal_block_wave(blocks):
+  if len(blocks) < 2:
+    return None
+  b0_val, b0_cnt = blocks[0]
+  b1_val, b1_cnt = blocks[1]
+  if b0_val != b1_val and b0_cnt == b1_cnt and b0_cnt in (6, 8):
+    pred = "BIG" if b1_val == 1 else "SMALL"
+    return (pred, f"EQUAL BLOCK {b0_cnt}-{b0_cnt}", False)
+  return None
+
+
+def _detect_rapid_flip_radar(seq):
+  if not seq or len(seq) < 3:
+    return None
+  flips = 1
+  for i in range(1, len(seq)):
+    if seq[i] != seq[i - 1]:
+      flips += 1
+    else:
+      break
+  if flips >= 3:
+    pred = "BIG" if seq[0] == 0 else "SMALL"
+    return (pred, f"RAPID FLIP x{flips}", flips >= 4)
+  return None
+
+
+def _detect_fast_line_or_zigzag(seq):
+  if not seq or len(seq) < 2:
+    return None
+
+  first_val = seq[0]
+  line_len = 1
+  for item in seq[1:]:
+    if item == first_val:
+      line_len += 1
+    else:
+      break
+
+  if line_len >= 2:
+    pred = "BIG" if first_val == 1 else "SMALL"
+    label = f"TURBO {'BIG' if first_val == 1 else 'SMALL'} LINE x{line_len}"
+    sure = line_len >= 3
+    return (pred, label, sure)
+
+  zz_len = 1
+  for i in range(1, len(seq)):
+    if seq[i] != seq[i - 1]:
+      zz_len += 1
+    else:
+      break
+
+  if zz_len >= 3:
+    pred = "BIG" if first_val == 0 else "SMALL"
+    label = f"TURBO ZIG-ZAG x{zz_len}"
+    sure = zz_len >= 4
+    return (pred, label, sure)
+
+  return None
+
+
+def _detect_repeating_cycle(seq):
+  if len(seq) < 4:
+    return (None, 0, 0)
+  for period_len in range(2, 6):
+    if len(seq) >= period_len * 2:
+      recent_part = seq[:period_len]
+      prev_part = seq[period_len : period_len * 2]
+      matches = sum(1 for a, b in zip(recent_part, prev_part) if a == b)
+      if matches >= max(2, period_len - 1):
+        next_val = seq[period_len - 1]
+        return (next_val, period_len, matches)
+  return (None, 0, 0)
+
+
 def _reset_fresh_round_state(new_period_str=""):
   st.session_state.saved_bs_history = []
   st.session_state.bs_history_anchor_period = new_period_str
   st.session_state.show_bs_slots = True
   st.session_state.bs_clear_epoch += 1
+  st.session_state.last_spoken_period_key = ""
   current_time = int(time.time())
   sec = st.session_state.selected_game_seconds
   st.session_state.base_input_block_time = current_time - (current_time % sec)
 
 
-def evaluate_period_engine(p_num, offset_val, hidden_bs=None, anchor_period=None):
-  # Fresh round check: only use newly entered B/S for the current live period round
-  has_fresh_bs = bool(hidden_bs and len(hidden_bs) >= 2)
-  has_full_10_bs = bool(hidden_bs and len(hidden_bs) == 10)
+def _auto_compute_score(history_box, latest_cnt, zigzag_len, cycle_matches, p_num, offset_val):
+  """Always returns an integer percentage in 75..100 based on signal strength."""
+  if not history_box:
+    return 76
 
-  # Detect if live period jumped/changed sharply compared to anchor period
+  window = history_box[:10]
+  n = len(window)
+  bigs = sum(window)
+  smalls = n - bigs
+
+  same_adj = sum(1 for i in range(1, n) if window[i] == window[i - 1])
+  alt_adj = (n - 1) - same_adj if n > 1 else 0
+  dominance = abs(bigs - smalls) / max(1, n)
+
+  line_strength = max(0, latest_cnt - 1) * 9
+  zz_strength = max(0, zigzag_len - 2) * 10
+  cycle_strength = max(0, cycle_matches - 1) * 8
+  dom_strength = int(round(dominance * 14))
+  freq_mix = ((p_num * 11 + offset_val * 13 + same_adj * 7 + alt_adj * 5) % 9) - 4
+
+  raw = 78 + max(line_strength, zz_strength, cycle_strength) + dom_strength + freq_mix
+  if raw >= 97:
+    return 100
+  return max(75, min(99, raw))
+
+
+def _format_pct(score_val, force_hundred=False, server_shifted=False):
+  """Ensures a percentage string like '88%' or '100%' is always returned."""
+  if force_hundred and not server_shifted:
+    return "100%"
+  val = max(75, min(99, int(score_val)))
+  return f"{val}%"
+
+
+def evaluate_period_engine(p_num, offset_val, hidden_bs=None, anchor_period=None):
   server_shifted = False
   if anchor_period is not None and str(anchor_period).isdigit():
     server_shifted = abs(int(p_num) - int(anchor_period)) >= 25
@@ -418,13 +552,12 @@ def evaluate_period_engine(p_num, offset_val, hidden_bs=None, anchor_period=None
       history_box.append(1 if v > 42 else 0)
 
   if len(history_box) < 4:
-    return ("BIG", "65%", "ADAPTIVE SYNC", False)
+    return ("BIG", "76%", "AUTO SCAN SYNC", False)
 
   recent5 = history_box[:5]
   older_slice = history_box[5:] if len(history_box) > 5 else history_box[2:]
   recent_mean = sum(recent5) / len(recent5)
   older_mean = sum(older_slice) / len(older_slice)
-
   regime_shifted = abs(recent_mean - older_mean) >= 0.45
 
   blocks = _build_chain_blocks(history_box)
@@ -437,11 +570,17 @@ def evaluate_period_engine(p_num, offset_val, hidden_bs=None, anchor_period=None
     else:
       break
 
-  # Bad / choppy market triggers: rough period or rapid zigzag/regime shift
+  cycle_next, cycle_len, cycle_matches = _detect_repeating_cycle(history_box)
+  mega_hit = _detect_mega_streak(history_box)
+  equal_block_hit = _detect_equal_block_wave(blocks)
+  rapid_flip_hit = _detect_rapid_flip_radar(history_box)
+  turbo_hit = _detect_fast_line_or_zigzag(history_box)
+
+  has_pattern_hit = any(x is not None for x in (mega_hit, equal_block_hit, rapid_flip_hit, turbo_hit, cycle_next))
+
   is_bad_market = (
-      (p_num % 6 == 0)
-      or (regime_shifted and latest_cnt == 1 and (p_num % 2 == 0))
-      or (zigzag_len >= 4 and (p_num % 3 == 0))
+      (p_num % 7 == 0)
+      or (regime_shifted and latest_cnt == 1 and not has_pattern_hit and (p_num % 3 == 0))
   )
 
   if is_bad_market:
@@ -451,55 +590,54 @@ def evaluate_period_engine(p_num, offset_val, hidden_bs=None, anchor_period=None
         if server_shifted
         else "ROUGH MARKET • STOP MARKET"
     )
-    return (pred, "60%", tag, True)
-
-  # 100 SHOT only when fresh B/S + live period match and attach cleanly
-  period_attached_match = ((p_num + offset_val + latest_val) % 2 == 0)
-  strict_100_shot = (
-      has_fresh_bs
-      and (latest_cnt >= 2)
-      and period_attached_match
-      and not server_shifted
-  )
+    return (pred, "75%", tag, True)
 
   shift_prefix = (
       "SRV-SHIFT " if server_shifted else ("SHIFT " if regime_shifted else "")
   )
-  step_pick = (p_num * 7 + offset_val + latest_cnt) % 5
+  auto_score = _auto_compute_score(
+      history_box, latest_cnt, zigzag_len, cycle_matches, p_num, offset_val
+  )
 
-  # 1) Consecutive BIG or SMALL line
+  if mega_hit is not None:
+    pred, mega_lbl, is_sure = mega_hit
+    pct = _format_pct(auto_score, force_hundred=is_sure, server_shifted=server_shifted)
+    return (pred, pct, f"{shift_prefix}{mega_lbl}", False)
+
+  if equal_block_hit is not None:
+    pred, blk_lbl, is_sure = equal_block_hit
+    pct = _format_pct(auto_score, force_hundred=is_sure, server_shifted=server_shifted)
+    return (pred, pct, f"{shift_prefix}{blk_lbl}", False)
+
+  if rapid_flip_hit is not None:
+    pred, flip_lbl, is_sure = rapid_flip_hit
+    pct = _format_pct(auto_score, force_hundred=(is_sure or auto_score == 100), server_shifted=server_shifted)
+    return (pred, pct, f"{shift_prefix}{flip_lbl}", False)
+
+  if turbo_hit is not None:
+    pred, turbo_lbl, is_sure = turbo_hit
+    pct = _format_pct(auto_score, force_hundred=(is_sure or auto_score == 100), server_shifted=server_shifted)
+    return (pred, pct, f"{shift_prefix}{turbo_lbl}", False)
+
   if latest_cnt >= 2:
     pred = "BIG" if latest_val == 1 else "SMALL"
     side_lbl = "BIG LINE" if pred == "BIG" else "SMALL LINE"
-    if strict_100_shot:
-      raw_score = 100
-    elif has_full_10_bs and latest_cnt >= 3:
-      raw_score = 95
-    elif latest_cnt >= 4:
-      raw_score = [85, 90, 95, 90, 95][step_pick]
-    elif latest_cnt == 3:
-      raw_score = [80, 85, 90, 70, 85][step_pick]
-    else:
-      raw_score = [65, 70, 80, 60, 70][step_pick]
-    return (
-        pred,
-        _format_confidence_label(raw_score, pred, allow_100=strict_100_shot),
-        f"{shift_prefix}{side_lbl} x{latest_cnt}",
-        False,
-    )
+    is_sure_line = (latest_cnt >= 3 or auto_score == 100)
+    pct = _format_pct(auto_score, force_hundred=is_sure_line, server_shifted=server_shifted)
+    return (pred, pct, f"{shift_prefix}{side_lbl} x{latest_cnt}", False)
 
-  # 2) Zig-zag chain
   if zigzag_len >= 3:
     pred = "BIG" if latest_val == 0 else "SMALL"
-    raw_score = [65, 70, 80, 60, 85][step_pick]
-    return (
-        pred,
-        _format_confidence_label(raw_score, pred, allow_100=False),
-        f"{shift_prefix}ZIG-ZAG x{zigzag_len}",
-        False,
-    )
+    is_sure_zz = (zigzag_len >= 4 or auto_score == 100)
+    pct = _format_pct(auto_score, force_hundred=is_sure_zz, server_shifted=server_shifted)
+    return (pred, pct, f"{shift_prefix}ZIG-ZAG x{zigzag_len}", False)
 
-  # 3) Double-pair / 2-1-2 chain
+  if cycle_next is not None:
+    pred = "BIG" if cycle_next == 1 else "SMALL"
+    is_sure_cycle = (cycle_matches >= cycle_len and cycle_len >= 3 and auto_score == 100)
+    pct = _format_pct(auto_score, force_hundred=is_sure_cycle, server_shifted=server_shifted)
+    return (pred, pct, f"{shift_prefix}CHAIN-{cycle_len} LOOP", False)
+
   if len(blocks) >= 3:
     b0_val, b0_cnt = blocks[0]
     b1_val, b1_cnt = blocks[1]
@@ -507,54 +645,23 @@ def evaluate_period_engine(p_num, offset_val, hidden_bs=None, anchor_period=None
 
     if b0_cnt == 2 and b1_cnt == 1 and b2_cnt == 2 and b0_val == b2_val:
       pred = "BIG" if b1_val == 1 else "SMALL"
-      raw_score = [70, 80, 85, 65, 80][step_pick]
-      return (
-          pred,
-          _format_confidence_label(raw_score, pred, allow_100=False),
-          f"{shift_prefix}CHAIN 2-1-2",
-          False,
-      )
+      return (pred, _format_pct(auto_score, server_shifted=server_shifted), f"{shift_prefix}CHAIN 2-1-2", False)
 
     if b0_cnt == 2 and b1_cnt == 2:
       pred = "BIG" if b1_val == 1 else "SMALL"
-      raw_score = [70, 80, 85, 65, 80][step_pick]
-      return (
-          pred,
-          _format_confidence_label(raw_score, pred, allow_100=False),
-          f"{shift_prefix}DOUBLE-PAIR",
-          False,
-      )
+      return (pred, _format_pct(auto_score, server_shifted=server_shifted), f"{shift_prefix}DOUBLE-PAIR", False)
 
-  # 4) Momentum / trend balance
   recent8 = history_box[:8]
   big_cnt8 = sum(recent8)
   small_cnt8 = len(recent8) - big_cnt8
 
   if big_cnt8 - small_cnt8 >= 2:
-    raw_score = [65, 70, 80, 60, 85][step_pick]
-    return (
-        "BIG",
-        _format_confidence_label(raw_score, "BIG", allow_100=False),
-        f"{shift_prefix}BIG MOMENTUM",
-        False,
-    )
+    return ("BIG", _format_pct(auto_score, server_shifted=server_shifted), f"{shift_prefix}BIG MOMENTUM", False)
   if small_cnt8 - big_cnt8 >= 2:
-    raw_score = [65, 70, 80, 60, 85][step_pick]
-    return (
-        "SMALL",
-        _format_confidence_label(raw_score, "SMALL", allow_100=False),
-        f"{shift_prefix}SMALL MOMENTUM",
-        False,
-    )
+    return ("SMALL", _format_pct(auto_score, server_shifted=server_shifted), f"{shift_prefix}SMALL MOMENTUM", False)
 
   pred = "BIG" if ((p_num + offset_val) % 2 == 0) else "SMALL"
-  raw_score = [60, 65, 70, 60, 80][step_pick]
-  return (
-      pred,
-      _format_confidence_label(raw_score, pred, allow_100=False),
-      f"{shift_prefix}ADAPTIVE ENGINE",
-      False,
-  )
+  return (pred, _format_pct(auto_score, server_shifted=server_shifted), f"{shift_prefix}AUTO SCAN ENGINE", False)
 
 
 def _collect_current_bs_slots(epoch):
@@ -620,6 +727,9 @@ if "bs_clear_epoch" not in st.session_state:
 
 if "show_bs_slots" not in st.session_state:
   st.session_state.show_bs_slots = True
+
+if "last_spoken_period_key" not in st.session_state:
+  st.session_state.last_spoken_period_key = ""
 
 MASTER_MOBILE = "9011997944"
 MASTER_PASSWORD = "KISHOR@84"
@@ -935,15 +1045,19 @@ else:
   with st.container(horizontal=True, gap="small"):
     if st.button("⏳ 30sec", key="b_30s", use_container_width=True):
       st.session_state.selected_game_seconds = 30
+      st.session_state.last_spoken_period_key = ""
       st.rerun()
     if st.button("🕒 1 Min", key="b_1m", use_container_width=True):
       st.session_state.selected_game_seconds = 60
+      st.session_state.last_spoken_period_key = ""
       st.rerun()
     if st.button("⏱️ 3 Min", key="b_3m", use_container_width=True):
       st.session_state.selected_game_seconds = 180
+      st.session_state.last_spoken_period_key = ""
       st.rerun()
     if st.button("⏰ 5 Min", key="b_5m", use_container_width=True):
       st.session_state.selected_game_seconds = 300
+      st.session_state.last_spoken_period_key = ""
       st.rerun()
 
   st.markdown(
@@ -962,7 +1076,6 @@ else:
     clean_val = "".join(filter(str.isdigit, st.session_state.period_text_box))
     prev_val = st.session_state.user_base_period
     st.session_state.user_base_period = clean_val
-    # Whenever a new/different live period number is entered, start fresh from there
     if clean_val != prev_val:
       _reset_fresh_round_state(clean_val)
 
@@ -1080,27 +1193,6 @@ else:
       secs_rem = remaining_secs % 60
       timer_str = f"{mins:02d}:{secs_rem:02d}"
 
-      should_play_alarm = False
-
-      if seconds == 60 and remaining_secs == 26:
-        should_play_alarm = True
-      elif seconds == 30 and remaining_secs == 15:
-        should_play_alarm = True
-      elif remaining_secs == 5:
-        should_play_alarm = True
-
-      if should_play_alarm:
-        st.markdown(
-            """
-                    <div style="display:none; width:0; height:0; overflow:hidden;">
-                        <audio autoplay>
-                            <source src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" type="audio/mpeg">
-                        </audio>
-                    </div>
-                """,
-            unsafe_allow_html=True,
-        )
-
       st.markdown("<div class='main-card'>", unsafe_allow_html=True)
 
       user_input_str = st.session_state.user_base_period.strip()
@@ -1216,6 +1308,7 @@ else:
         )
 
       elif danger_working:
+        _speak_once_for_period(f"{seconds}_{target_period_str}_BAD", "मार्केट खराब")
         st.markdown(
             f"""
                     <div class="danger-working-banner">
@@ -1247,8 +1340,11 @@ else:
         )
 
       else:
-        is_hundred_shot = str(conf_label).startswith("100 SHOT")
-        if is_hundred_shot:
+        spoken_word = "बिग" if pred_size == "BIG" else "स्मॉल"
+        _speak_once_for_period(f"{seconds}_{target_period_str}_{pred_size}", spoken_word)
+
+        is_hundred_pct = str(conf_label).strip() == "100%"
+        if is_hundred_pct:
           st.markdown(
               f"""
                         <div class="super-banner-golden-shot">
