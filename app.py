@@ -4,6 +4,7 @@ import os
 import shutil
 import time
 import streamlit as st
+import streamlit.components.v1 as components
 
 st.set_page_config(
     page_title="VIP BDG GAME HACK",
@@ -257,111 +258,97 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Global audio helper in parent document so fragment re-runs don't drop it
-st.markdown(
-    """
-    <script>
-    (function() {
-        var topWin = window.parent || window;
-        if (!topWin.__bdgAudioInit) {
-            topWin.__bdgAudioInit = true;
-            topWin.__bdgAudioCtx = null;
-
-            topWin.__bdgUnlockAndPlay = function(textToSpeak, isAlarmBeep) {
-                try {
-                    var AudioCtx = topWin.AudioContext || topWin.webkitAudioContext;
-                    if (AudioCtx) {
-                        if (!topWin.__bdgAudioCtx) {
-                            topWin.__bdgAudioCtx = new AudioCtx();
-                        }
-                        if (topWin.__bdgAudioCtx.state === 'suspended') {
-                            topWin.__bdgAudioCtx.resume().catch(function(){});
-                        }
-                        if (isAlarmBeep) {
-                            var ctx = topWin.__bdgAudioCtx;
-                            var now = ctx.currentTime;
-                            var osc1 = ctx.createOscillator();
-                            var gain1 = ctx.createGain();
-                            osc1.type = 'triangle';
-                            osc1.frequency.setValueAtTime(980, now);
-                            osc1.frequency.setValueAtTime(1320, now + 0.12);
-                            gain1.gain.setValueAtTime(0.45, now);
-                            gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
-                            osc1.connect(gain1);
-                            gain1.connect(ctx.destination);
-                            osc1.start(now);
-                            osc1.stop(now + 0.34);
-                        }
-                    }
-                } catch (e) {}
-
-                try {
-                    if (isAlarmBeep) {
-                        var audioEl = new Audio("https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3");
-                        audioEl.volume = 1.0;
-                        audioEl.play().catch(function(){});
-                    }
-                } catch (e) {}
-
-                try {
-                    if (textToSpeak && 'speechSynthesis' in topWin) {
-                        topWin.speechSynthesis.cancel();
-                        setTimeout(function() {
-                            try {
-                                var utter = new SpeechSynthesisUtterance(textToSpeak);
-                                utter.lang = 'hi-IN';
-                                utter.volume = 1.0;
-                                utter.rate = 0.92;
-                                utter.pitch = 1.05;
-                                topWin.speechSynthesis.speak(utter);
-                            } catch (err) {}
-                        }, isAlarmBeep ? 260 : 40);
-                    }
-                } catch (e) {}
-            };
-
-            topWin.document.addEventListener('click', function() {
-                try {
-                    var AudioCtx = topWin.AudioContext || topWin.webkitAudioContext;
-                    if (AudioCtx && !topWin.__bdgAudioCtx) {
-                        topWin.__bdgAudioCtx = new AudioCtx();
-                    }
-                    if (topWin.__bdgAudioCtx && topWin.__bdgAudioCtx.state === 'suspended') {
-                        topWin.__bdgAudioCtx.resume().catch(function(){});
-                    }
-                } catch (e) {}
-            }, { passive: true });
-        }
-    })();
-    </script>
-    """,
-    unsafe_allow_html=True,
-)
-
 DATA_FILE = ".bdg_store_core.json"
 BACKUP_DATA_FILE = ".bdg_store_backup.json"
 NUM_SLOTS = 5
 
 
+def _emit_components_audio(spoken_text: str, alarm_beep: bool = True, nonce: str = ""):
+  """components.html के ज़रिये सीधे ब्राउज़र में बीप और वॉइस (TTS) चलाता है।"""
+  safe_txt = (
+      (spoken_text or "")
+      .replace("\\", "")
+      .replace("'", "")
+      .replace('"', "")
+      .strip()
+  )
+  beep_flag = "true" if alarm_beep else "false"
+  html_payload = f"""
+    <div id="bdg_audio_{nonce}" style="display:none;"></div>
+    <script>
+    (function() {{
+        var msg = "{safe_txt}";
+        var doBeep = {beep_flag};
+
+        function runBeep() {{
+            if (!doBeep) return;
+            try {{
+                var AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (window.parent && (window.parent.AudioContext || window.parent.webkitAudioContext)) {{
+                    AudioCtx = window.parent.AudioContext || window.parent.webkitAudioContext;
+                }}
+                if (!AudioCtx) return;
+                var ctx = new AudioCtx();
+                if (ctx.state === "suspended") {{
+                    ctx.resume().catch(function(){{}});
+                }}
+                var now = ctx.currentTime;
+                var osc = ctx.createOscillator();
+                var gain = ctx.createGain();
+                osc.type = "triangle";
+                osc.frequency.setValueAtTime(920, now);
+                osc.frequency.setValueAtTime(1240, now + 0.11);
+                gain.gain.setValueAtTime(0.35, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.30);
+            }} catch (e) {{}}
+        }}
+
+        function runSpeech() {{
+            if (!msg) return;
+            var targets = [window.speechSynthesis];
+            if (window.parent && window.parent.speechSynthesis && window.parent.speechSynthesis !== window.speechSynthesis) {{
+                targets.push(window.parent.speechSynthesis);
+            }}
+            for (var i = 0; i < targets.length; i++) {{
+                var syn = targets[i];
+                if (!syn) continue;
+                try {{
+                    syn.cancel();
+                    var utter = new SpeechSynthesisUtterance(msg);
+                    utter.lang = "hi-IN";
+                    utter.volume = 1.0;
+                    utter.rate = 0.95;
+                    utter.pitch = 1.05;
+                    syn.speak(utter);
+                    break;
+                }} catch (e) {{}}
+            }}
+        }}
+
+        runBeep();
+        setTimeout(runSpeech, doBeep ? 220 : 20);
+    }})();
+    </script>
+    """
+  components.html(html_payload, height=0, width=0)
+
+
 def _trigger_sound_once(event_key, spoken_text="", alarm_beep=True):
-  """Triggers alarm beep and/or voice once per unique event_key."""
+  """हर नए सिग्नल/इवेंट पर एक बार बीप और आवाज़ चलाता है।"""
   if st.session_state.get("last_sound_event_key") == event_key:
     return
   st.session_state.last_sound_event_key = event_key
-  safe_txt = (spoken_text or "").replace("\\", "").replace("'", "")
-  beep_js = "true" if alarm_beep else "false"
-  st.markdown(
-      f"""
-      <script>
-      (function() {{
-          var topWin = window.parent || window;
-          if (typeof topWin.__bdgUnlockAndPlay === 'function') {{
-              topWin.__bdgUnlockAndPlay('{safe_txt}', {beep_js});
-          }}
-      }})();
-      </script>
-      """,
-      unsafe_allow_html=True,
+  st.session_state.sound_seq_counter = (
+      st.session_state.get("sound_seq_counter", 0) + 1
+  )
+  _emit_components_audio(
+      spoken_text=spoken_text,
+      alarm_beep=alarm_beep,
+      nonce=f"ev_{st.session_state.sound_seq_counter}",
   )
 
 
@@ -525,7 +512,6 @@ def _ai_pattern_advisor(history_box, base_score):
     else:
       small_w += w
 
-  # 1. Straight line check (latest consecutive same values)
   line_len = 1
   for i in range(1, len(recent)):
     if recent[i] == recent[0]:
@@ -533,7 +519,6 @@ def _ai_pattern_advisor(history_box, base_score):
     else:
       break
 
-  # 2. Zig-zag check (latest consecutive alternating values)
   zz_len = 1
   for i in range(1, len(recent)):
     if recent[i] != recent[i - 1]:
@@ -541,7 +526,6 @@ def _ai_pattern_advisor(history_box, base_score):
     else:
       break
 
-  # 3. Pair check (e.g. B-B or S-S at the front)
   has_front_pair = len(recent) >= 2 and recent[0] == recent[1]
 
   if zz_len >= 3:
@@ -627,7 +611,6 @@ def evaluate_period_engine(p_num, offset_val, hidden_bs=None, anchor_period=None
       history_box, auto_score
   )
 
-  # Single unified prediction and unified confidence score from AI + pattern rules
   unified_pred = ai_pred
   unified_score = max(auto_score, ai_score)
   pct = _format_pct(
@@ -704,6 +687,9 @@ if "show_bs_slots" not in st.session_state:
 
 if "last_sound_event_key" not in st.session_state:
   st.session_state.last_sound_event_key = ""
+
+if "sound_seq_counter" not in st.session_state:
+  st.session_state.sound_seq_counter = 0
 
 MASTER_MOBILE = "9011997944"
 MASTER_PASSWORD = "KISHOR@84"
@@ -970,18 +956,12 @@ else:
       key="sound_test_btn",
       use_container_width=True,
   ):
-    st.markdown(
-        """
-        <script>
-        (function() {
-            var topWin = window.parent || window;
-            if (typeof topWin.__bdgUnlockAndPlay === 'function') {
-                topWin.__bdgUnlockAndPlay('आवाज चालू है, बिग या स्मॉल बताएगा', true);
-            }
-        })();
-        </script>
-        """,
-        unsafe_allow_html=True,
+    st.session_state.last_sound_event_key = ""
+    st.session_state.sound_seq_counter += 1
+    _emit_components_audio(
+        spoken_text="आवाज चालू है, बिग या स्मॉल बताएगा",
+        alarm_beep=True,
+        nonce=f"test_{st.session_state.sound_seq_counter}",
     )
 
   seconds = st.session_state.selected_game_seconds
